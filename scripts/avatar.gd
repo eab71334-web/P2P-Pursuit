@@ -550,6 +550,24 @@ func set_aux_hand(side: String, car_pos: Vector3, k: float) -> void:
 	_aux_k[side] = k
 
 
+## realistic actor: right-hip pocket, avatar space
+func pocket_local() -> Vector3:
+	if real == null or real.mod == null:
+		return Vector3(0.25, 0.0, -0.1)
+	var sk := real.mod.get_parent() as Skeleton3D
+	var bi := -1
+	for i in sk.get_bone_count():
+		var n := sk.get_bone_name(i).to_lower()
+		if n.contains("pelvis") or n == "hips" or n.contains("hips"):
+			bi = i
+			break
+	if bi < 0:
+		return Vector3(0.25, 0.0, -0.1)
+	var wp := sk.global_transform * sk.get_bone_global_pose(bi).origin
+	wp += global_basis.x * 0.2 + global_basis.y * -0.02 - global_basis.z * 0.05
+	return to_local(wp)
+
+
 ## where a hand really is (car space)
 func hand_car(side: String) -> Vector3:
 	return position + (_limbs[side]["hand"] as MeshInstance3D).position
@@ -745,15 +763,24 @@ func _real_update(delta: float) -> void:
 			_hand_tr = Node3D.new()
 			add_child(_hand_tl)
 			add_child(_hand_tr)
-		_hand_tl.position = _wheel_l
-		_hand_tr.position = _wheel_r
-		if _wheel_k > 0.01:
+		# hands: both on the rim; a hand sent to an aux target (horn, stalk, ignition, pocket) leaves the rim and returns
+		var al := float(_aux_k["L"])
+		var ar := float(_aux_k["R"])
+		_hand_tl.position = _wheel_l.lerp(_aux["L"], al) if _wheel_k > 0.01 else _aux["L"]
+		_hand_tr.position = _wheel_r.lerp(_aux["R"], ar) if _wheel_k > 0.01 else _aux["R"]
+		var kl := maxf(_wheel_k, al)
+		var kr := maxf(_wheel_k, ar)
+		if reach_k > 0.01:                                  # the door handle owns slot 1; the other hand may still hold on
+			real.mod.target2 = _hand_tr if reach_side == "L" else _hand_tl
+			real.mod.side2 = "R" if reach_side == "L" else "L"
+			real.mod.reach2 = (kr if reach_side == "L" else kl)
+		elif kl > 0.01 or kr > 0.01:
 			real.mod.target = _hand_tl
 			real.mod.side = "L"
-			real.mod.reach = _wheel_k * (1.0 - reach_k)
+			real.mod.reach = kl
 			real.mod.target2 = _hand_tr
 			real.mod.side2 = "R"
-			real.mod.reach2 = _wheel_k
+			real.mod.reach2 = kr
 		else:
 			real.mod.reach2 = 0.0
 	if want == "sit_drive":

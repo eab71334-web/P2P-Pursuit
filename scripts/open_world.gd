@@ -1125,6 +1125,74 @@ func _rattle(av: Avatar) -> void:                                      # somebod
 		tw.tween_interval(0.15)
 
 
+var key_node: Node3D = null
+var key_follow := false
+
+
+func _key_show(v: bool) -> void:
+	if key_node == null:
+		if not v:
+			return
+		key_node = Node3D.new()
+		var fob := MeshInstance3D.new()
+		var fm := BoxMesh.new()
+		fm.size = Vector3(0.034, 0.012, 0.05)
+		fob.mesh = fm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.05, 0.05, 0.06)
+		m.roughness = 0.35
+		fob.material_override = m
+		fob.position = Vector3(0, 0, 0.03)
+		key_node.add_child(fob)
+		var bl := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.008, 0.004, 0.04)
+		bl.mesh = bm
+		var m2 := StandardMaterial3D.new()
+		m2.albedo_color = Color(0.8, 0.8, 0.85)
+		m2.metallic = 1.0
+		m2.roughness = 0.25
+		bl.material_override = m2
+		bl.position = Vector3(0, 0, -0.025)
+		key_node.add_child(bl)
+		car.add_child(key_node)
+	key_node.visible = v
+	if not v:
+		key_follow = false
+
+
+## realistic driver, engine off: the right hand fishes the key out of the hip pocket, slides it into the ignition, turns it, the engine fires
+func _ignition_seq() -> void:
+	seq = true
+	car.set_controls(0.0, 0.0, 1.0)
+	var av := driver_av
+	_hand(av, "R", "pocket")
+	await _wait(0.7)
+	_key_show(true)
+	key_follow = true
+	Sfx.play3d("click", car, -10.0, 1.3)
+	await _wait(0.25)
+	_hand(av, "R", "key")                                              # up to the ignition on the column
+	await _wait(0.85)
+	key_follow = false
+	key_node.position = IGNITION + Vector3(0, 0, 0.05)
+	key_node.rotation = Vector3.ZERO
+	var tw := create_tween()
+	tw.tween_property(key_node, "position:z", IGNITION.z, 0.2)         # slides in
+	await tw.finished
+	Sfx.play3d("click", car, -4.0, 0.9)
+	var tw2 := create_tween()
+	tw2.tween_property(key_node, "rotation:z", -1.1, 0.35).set_trans(Tween.TRANS_SINE)
+	await tw2.finished
+	car.engine_on = true
+	car.throttle_in = 0.9
+	await _wait(0.4)
+	car.throttle_in = 0.0
+	_hand(av, "R", "")                                                 # back to the wheel
+	await _wait(0.5)
+	seq = false
+
+
 ## sitting in the car: stop -> turn the key off and pull it -> hand on the handle -> pull the door -> push it wide -> swing out of the seat -> stand up -> shut the door
 func _exit_seq() -> void:
 	seq = true
@@ -1150,6 +1218,7 @@ func _exit_seq() -> void:
 	car.engine_on = false                                              # turn the key: the engine dies
 	await _wait(0.45)
 	_hand(walk_av, "R", "")                                            # key out
+	_key_show(false)
 	await _wait(0.4)
 	key_out = true
 	_hand(walk_av, "L", "door")                                        # left hand reaches for the handle
@@ -1236,15 +1305,19 @@ func _board(av: Avatar) -> void:
 	tw.tween_property(av, "rotation:y", 0.0, 0.8).set_delay(0.3)
 	await _wait(1.6)
 	av.custom_anim = ""
-	_hand(av, "R", "key")                                              # key into the ignition
-	await _wait(0.55)
-	car.engine_on = true
-	Sfx.play3d("click", car, -2.0, 0.8)
-	car.throttle_in = 0.9                                              # the engine fires and revs
-	await _wait(0.35)
-	car.throttle_in = 0.0
-	_hand(av, "R", "")
-	await _wait(0.2)
+	if av.real != null:
+		car.engine_on = false                                          # realistic driver: the key comes out of the pocket on the first press of the gas
+		_toast(UI.tx("Press gas to start the engine", "اضغط بنزين لتشغيل المحرك"), 3.0)
+	else:
+		_hand(av, "R", "key")                                          # key into the ignition
+		await _wait(0.55)
+		car.engine_on = true
+		Sfx.play3d("click", car, -2.0, 0.8)
+		car.throttle_in = 0.9                                          # the engine fires and revs
+		await _wait(0.35)
+		car.throttle_in = 0.0
+		_hand(av, "R", "")
+		await _wait(0.2)
 	_hand(av, "L", "door")                                             # pull the door shut
 	_reach(av, "L", 1.0, 0.4)
 	await _wait(0.4)
@@ -1883,6 +1956,9 @@ func _physics_process(delta: float) -> void:
 				thr = 1.0
 			if _zone_down("brake"):
 				brk = 1.0
+		if not car.engine_on and thr > 0.5 and driver_av != null and driver_av.real != null and not seq:
+			_ignition_seq()
+			return
 		car.set_controls(clampf(steer, -1.0, 1.0), thr, brk)
 		# flipped for a few seconds: put it back on its wheels
 		if car.global_basis.y.y < 0.25:
@@ -1955,11 +2031,15 @@ func _process(delta: float) -> void:
 		var want_k := 1.0 if hand_mode != "" else 0.0
 		hand_k = move_toward(hand_k, want_k, delta * 3.0)
 		var tp := car.door_handle.global_position if hand_mode == "door" else car.to_global(IGNITION)
+		if hand_mode == "pocket":
+			tp = hand_av.to_global(hand_av.pocket_local())
 		hand_av._aux[hand_side] = hand_av.to_local(tp)
 		hand_av._aux_k[hand_side] = hand_k
 		if hand_mode == "" and hand_k <= 0.001:
 			hand_av._aux_k[hand_side] = 0.0
 			hand_av = null
+	if key_follow and key_node != null and hand_av != null and is_instance_valid(hand_av) and hand_av._hand_tr != null:
+		key_node.global_position = hand_av._hand_tr.global_position + hand_av.global_basis.y * 0.02
 	if toast_t > 0.0:
 		toast_t -= delta
 	toast_lbl.visible = toast_t > 0.0

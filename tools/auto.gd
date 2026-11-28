@@ -848,7 +848,39 @@ func _process(d: float) -> void:
 				shot("ow_e%02d" % step)
 				step += 1
 			elif step == 60:
-				print("OW after enter: on_foot=", sc.on_foot, " seq=", sc.seq)
+				print("OW after enter: on_foot=", sc.on_foot, " seq=", sc.seq, " engine=", sc.car.engine_on)
+				var pc := Camera3D.new()
+				sc.car.add_child(pc)
+				pc.position = Vector3(-1.2, 2.3, 1.4)
+				pc.look_at(sc.car.to_global(Vector3(-0.45, 0.8, -0.1)))
+				pc.fov = 55
+
+				pc.current = true
+				var da = sc.driver_av
+				print("DBG vis=", da.visible, " real=", da.real != null, " rvis=", (da.real.visible if da.real else null), " pos=", da.position, " cam=", (da.cam.current if da.cam else null), " role=", da.role)
+				Input.action_press("accel")
+				_t_on = t
+				step = 61
+			elif step >= 61 and step < 85 and t > _t_on + 0.3 * (step - 60):
+				sc.driver_av.real.visible = true
+				shot("ow_i%02d" % step)
+				if step % 2 == 1:
+					var sk2 := sc.driver_av.real.mod.get_parent() as Skeleton3D
+					var ln := "T%d " % step
+					for bi in sk2.get_bone_count():
+						var bn := sk2.get_bone_name(bi).to_lower()
+						if bn.contains("hand") and not bn.contains("finger") and not bn.contains("thumb") and bn.length() < 12:
+							ln += "%s=%s " % [bn, sc.car.to_local(sk2.global_transform * sk2.get_bone_global_pose(bi).origin).snapped(Vector3(0.01, 0.01, 0.01))]
+					ln += " tgtR=%s key=%s eng=%s" % [sc.car.to_local(sc.driver_av._hand_tr.global_position).snapped(Vector3(0.01, 0.01, 0.01)), (sc.key_node.visible if sc.key_node else null), sc.car.engine_on]
+					print(ln)
+				if step == 62:
+					var da2 = sc.driver_av
+					print("DBG2 rvis=", da2.real.visible, " intree=", da2.real.is_visible_in_tree(), " gpos=", da2.real.global_position, " car=", sc.car.global_position, " cam=", da2.cam.current)
+				if step == 80:
+					Input.action_release("accel")
+				step += 1
+			elif step == 85:
+				print("OW ign engine=", sc.car.engine_on, " seq=", sc.seq)
 				get_tree().quit()
 		"owkey":
 			var LOCKED := OS.get_environment("LOCKED") != ""
