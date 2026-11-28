@@ -10,6 +10,12 @@ var duck_axis := Vector3.RIGHT
 var target2: Node3D = null      # second arm (both hands on the steering wheel)
 var reach2 := 0.0
 var side2 := "R"
+var hub := Vector3.ZERO         # world: centre of the steering wheel (palms face it while gripping)
+var fwd := Vector3.FORWARD      # world: driver's forward
+var up := Vector3.UP
+var grip := 0.0                 # how much each arm's hand is gripping the rim (orients the wrist)
+var grip2 := 0.0
+var _cal := {}
 
 
 func _swing(sk: Skeleton3D, bone: int, from_dir: Vector3, to_dir: Vector3, k: float) -> void:
@@ -35,7 +41,9 @@ func _process_modification() -> void:
 				var q := Quaternion(duck_axis, duck * float(e[1]) * 0.55)
 				sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * q)
 	_reach_arm(sk, side, target, reach)
+	_grip_hand(sk, side, target, grip)
 	_reach_arm(sk, side2, target2, reach2)
+	_grip_hand(sk, side2, target2, grip2)
 
 
 func _reach_arm(sk: Skeleton3D, side: String, target: Node3D, reach: float) -> void:
@@ -66,3 +74,55 @@ func _reach_arm(sk: Skeleton3D, side: String, target: Node3D, reach: float) -> v
 		var el2 := sk.get_bone_global_pose(lb).origin
 		var wr2 := sk.get_bone_global_pose(hb).origin
 		_swing(sk, lb, wr2 - el2, (sh + dir * d) - el2, reach)
+
+
+## rest-pose finger direction and palm normal of a hand, in the wrist bone's own frame
+func _calib(sk: Skeleton3D, side: String, wb: int) -> Array:
+	if _cal.has(side):
+		return _cal[side]
+	var f1 := sk.find_bone("finger1-1." + side)
+	var f3 := sk.find_bone("finger3-1." + side)
+	var f5 := sk.find_bone("finger5-1." + side)
+	if f1 < 0 or f3 < 0 or f5 < 0:
+		_cal[side] = []
+		return []
+	var w := sk.get_bone_global_rest(wb)
+	var f := (sk.get_bone_global_rest(f3).origin - w.origin).normalized()
+	var sp := (sk.get_bone_global_rest(f5).origin - sk.get_bone_global_rest(f1).origin).normalized()
+	var n := f.cross(sp) if side == "R" else sp.cross(f)
+	n = (n - f * n.dot(f)).normalized()
+	var ib := w.basis.orthonormalized().inverse()
+	_cal[side] = [ib * f, ib * n]
+	return _cal[side]
+
+
+func _grip_hand(sk: Skeleton3D, side: String, target: Node3D, k: float) -> void:
+	if k < 0.001 or target == null or not target.is_inside_tree():
+		return
+	var wb := sk.find_bone("wrist." + side)
+	if wb < 0:
+		return
+	var c := _calib(sk, side, wb)
+	if c.is_empty():
+		return
+	var inv := sk.global_transform.affine_inverse().basis
+	var cur := sk.get_bone_global_pose(wb).basis.orthonormalized()
+	var fc: Vector3 = (cur * (c[0] as Vector3)).normalized()
+	var nc: Vector3 = (cur * (c[1] as Vector3)).normalized()
+	var nd: Vector3 = (inv * (hub - target.global_position)).normalized()
+	var fd: Vector3 = inv * (up * 0.75 + fwd * 0.5)
+	fd = (fd - nd * fd.dot(nd)).normalized()
+	var bc := _frame(fc, nc)
+	var bd := _frame(fd, nd)
+	var delta := (bd * bc.inverse()).get_rotation_quaternion()
+	delta = Quaternion.IDENTITY.slerp(delta, k)
+	var par := sk.get_bone_parent(wb)
+	var pg := sk.get_bone_global_pose(par).basis.get_rotation_quaternion()
+	var ng := delta * cur.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(wb, (pg.inverse() * ng).normalized())
+
+
+func _frame(f: Vector3, n: Vector3) -> Basis:
+	var fb := f.normalized()
+	var nb := (n - fb * n.dot(fb)).normalized()
+	return Basis(fb, nb, fb.cross(nb))

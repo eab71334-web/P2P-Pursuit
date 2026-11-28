@@ -770,10 +770,18 @@ func _real_update(delta: float) -> void:
 		_hand_tr.position = _wheel_r.lerp(_aux["R"], ar) if _wheel_k > 0.01 else _aux["R"]
 		var kl := maxf(_wheel_k, al)
 		var kr := maxf(_wheel_k, ar)
+		real.mod.hub = to_global((_wheel_l + _wheel_r) * 0.5)
+		real.mod.fwd = -global_basis.z
+		real.mod.up = global_basis.y
+		var gl := _wheel_k * (1.0 - al)
+		var gr := _wheel_k * (1.0 - ar)
+		real.mod.grip = 0.0
+		real.mod.grip2 = 0.0
 		if reach_k > 0.01:                                  # the door handle owns slot 1; the other hand may still hold on
 			real.mod.target2 = _hand_tr if reach_side == "L" else _hand_tl
 			real.mod.side2 = "R" if reach_side == "L" else "L"
 			real.mod.reach2 = (kr if reach_side == "L" else kl)
+			real.mod.grip2 = gr if reach_side == "L" else gl
 		elif kl > 0.01 or kr > 0.01:
 			real.mod.target = _hand_tl
 			real.mod.side = "L"
@@ -781,6 +789,8 @@ func _real_update(delta: float) -> void:
 			real.mod.target2 = _hand_tr
 			real.mod.side2 = "R"
 			real.mod.reach2 = kr
+			real.mod.grip = gl
+			real.mod.grip2 = gr
 		else:
 			real.mod.reach2 = 0.0
 	if want == "sit_drive":
@@ -849,7 +859,7 @@ func _real_seat() -> Vector3:
 					roof = top
 					_roof_cache[car] = roof
 	var hips := clampf(roof - 0.9, 0.38, 0.53)
-	return Vector3(0, hips + real.seat_offset.y - seat_y, -0.19)
+	return Vector3(0, hips + real.seat_offset.y - seat_y, -0.3)
 
 
 func _process(delta: float) -> void:

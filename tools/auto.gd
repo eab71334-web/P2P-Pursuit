@@ -851,9 +851,9 @@ func _process(d: float) -> void:
 				print("OW after enter: on_foot=", sc.on_foot, " seq=", sc.seq, " engine=", sc.car.engine_on)
 				var pc := Camera3D.new()
 				sc.car.add_child(pc)
-				pc.position = Vector3(-1.2, 2.3, 1.4)
-				pc.look_at(sc.car.to_global(Vector3(-0.45, 0.8, -0.1)))
-				pc.fov = 55
+				pc.position = Vector3(0.5, 1.12, 0.85)
+				pc.look_at(sc.car.to_global(Vector3(-0.4, 0.85, -0.35)))
+				pc.fov = 85
 
 				pc.current = true
 				var da = sc.driver_av
