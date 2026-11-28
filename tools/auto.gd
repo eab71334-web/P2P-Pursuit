@@ -874,6 +874,22 @@ func _process(d: float) -> void:
 					ln += " tgtR=%s key=%s eng=%s" % [sc.car.to_local(sc.driver_av._hand_tr.global_position).snapped(Vector3(0.01, 0.01, 0.01)), (sc.key_node.visible if sc.key_node else null), sc.car.engine_on]
 					print(ln)
 				if step == 62:
+					var cnt := 0
+					var vis := 0
+					var bb := AABB()
+					for n in sc.driver_av.real.find_children("*", "MeshInstance3D", true, false):
+						cnt += 1
+						if (n as MeshInstance3D).is_visible_in_tree():
+							vis += 1
+							bb = bb.merge((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()) if bb.size != Vector3.ZERO else (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
+					for n in sc.driver_av.real.find_children("*", "MeshInstance3D", true, false):
+						var cur: Node = n
+						var chain := ""
+						while cur != null and cur != sc.car:
+							chain += "%s(%s) " % [cur.name, (cur as Node3D).visible if cur is Node3D else "-"]
+							cur = cur.get_parent()
+						print("DBG4 ", chain)
+					print("DBG3 meshes=", cnt, " vis=", vis, " bb=", bb, " carpos=", sc.car.global_position, " lm=", sc.driver_av.real.scale)
 					var da2 = sc.driver_av
 					print("DBG2 rvis=", da2.real.visible, " intree=", da2.real.is_visible_in_tree(), " gpos=", da2.real.global_position, " car=", sc.car.global_position, " cam=", da2.cam.current)
 				if step == 80:

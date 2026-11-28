@@ -656,6 +656,12 @@ func _hide_proc() -> void:
 		if n is Light3D or n is CPUParticles3D or n is GPUParticles3D:
 			continue
 		var keep := false
+		var up: Node = n.get_parent()
+		while up != null and up != self:                              # people sitting in the car stay visible
+			if up is Avatar:
+				keep = true
+				break
+			up = up.get_parent()
 		for wn in _real_wheels.values():
 			if (wn as Node).is_ancestor_of(n):
 				keep = true
