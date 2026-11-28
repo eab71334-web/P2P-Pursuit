@@ -7,6 +7,9 @@ var reach := 0.0
 var side := "L"
 var duck := 0.0
 var duck_axis := Vector3.RIGHT
+var target2: Node3D = null      # second arm (both hands on the steering wheel)
+var reach2 := 0.0
+var side2 := "R"
 
 
 func _swing(sk: Skeleton3D, bone: int, from_dir: Vector3, to_dir: Vector3, k: float) -> void:
@@ -31,6 +34,11 @@ func _process_modification() -> void:
 			if b >= 0:
 				var q := Quaternion(duck_axis, duck * float(e[1]) * 0.55)
 				sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * q)
+	_reach_arm(sk, side, target, reach)
+	_reach_arm(sk, side2, target2, reach2)
+
+
+func _reach_arm(sk: Skeleton3D, side: String, target: Node3D, reach: float) -> void:
 	if reach > 0.001 and target != null and target.is_inside_tree():
 		var ub := sk.find_bone("upperarm01." + side)
 		var lb := sk.find_bone("lowerarm01." + side)

@@ -7,9 +7,9 @@ extends RefCounted
 
 const DIR := "res://assets/realistic/"
 const CARS := {
-	"hatch": {"f": "2015_jaguar_f-type_r_coupe.glb", "s": 100.0, "door": "doorl", "paint": "CarPaint_Max1", "n": ["Jag F-Coupe", "جاغ F كوبيه"]},
+	"hatch": {"f": "2015_jaguar_f-type_r_coupe.glb", "s": 100.0, "door": "doorl", "paint": "CarPaint_Max1", "wheel": "steeringwheel", "n": ["Jag F-Coupe", "جاغ F كوبيه"]},
 	# "coupe" (Mercedes C-coupe) is parked: in that file the wheels are skinned to a bone and do not render, the body floats
-	"m4": {"f": "2021_bmw_m4_competition.glb", "s": 0.73, "door": "driver_door", "paint": "Material_708", "n": ["Bavaria M-400", "بافاريا M-400"]},
+	"m4": {"f": "2021_bmw_m4_competition.glb", "s": 0.73, "door": "driver_door", "paint": "Material_708", "wheel": "steeringwheel", "n": ["Bavaria M-400", "بافاريا M-400"]},
 	"gt3": {"f": "2020_porsche_718_cayman_gt4.glb", "s": 100.0, "paint": "Paint_Material", "n": ["Stuttgart GT-4", "شتوتغارت GT-4"]},
 	"hyper": {"f": "2019_nissan_gt-r_r35_varis_kamikaze_r_supersonic.glb", "s": 100.0, "paint": "PaintTNR_Material1", "n": ["Ryu GT-R", "ريو GT-R"]},
 }
@@ -121,10 +121,43 @@ static func attach(car: Node3D, model: String, wheel_nodes: Dictionary) -> Node3
 				m.transform = Transform3D(t.basis, t.origin - (wn.get_meta("center") as Vector3))
 				m.set_meta("real", true)
 	_split_door(car, model, ms)
+	_split_steering(car, model, ms)
 	var bm = car.get("body_mat")
 	if bm != null:
 		paint(root, model, bm as StandardMaterial3D)
 	return holder
+
+
+## the car's own steering wheel meshes (found by name) move under a pivot tilted like a real column, so the wheel turns with the steering and the driver's hands can ride its rim
+static func _split_steering(car: Node3D, model: String, ms: Array) -> void:
+	var key := str(CARS[model].get("wheel", ""))
+	if key == "":
+		return
+	var parts: Array = []
+	var bb := AABB()
+	for e in ms:
+		var nm := String((e[0] as Node).name).replace(" ", "").to_lower()
+		if nm.contains(key) and (e[1] as AABB).get_center().x < 0.0:
+			bb = (e[1] as AABB) if parts.is_empty() else bb.merge(e[1])
+			parts.append(e)
+	if parts.is_empty():
+		return
+	var lift := float(CARS[model].get("lift", 0.0))
+	var pivot := Node3D.new()
+	pivot.position = bb.get_center() + Vector3(0, lift, 0)
+	pivot.rotation.x = deg_to_rad(62.0)
+	car.add_child(pivot)
+	var spin := Node3D.new()
+	pivot.add_child(spin)
+	var inv := pivot.transform.affine_inverse()
+	for e in parts:
+		var m := e[0] as MeshInstance3D
+		var t: Transform3D = e[2]
+		m.get_parent().remove_child(m)
+		spin.add_child(m)
+		m.transform = inv * Transform3D(t.basis, t.origin + Vector3(0, lift, 0))
+		m.set_meta("real", true)
+	car.set_meta("real_wheel", [pivot, spin])
 
 
 ## the car's own paint material is replaced by the player's paint (colour, metal, gloss); the cached glTF resources stay untouched

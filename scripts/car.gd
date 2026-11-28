@@ -638,6 +638,13 @@ func _build_visuals() -> void:
 	_box(_wheel_mesh, Vector3(0.05, 0.04, 0.3), Vector3.ZERO, Color(0.03, 0.03, 0.04))
 	CarInterior.wheel(_wheel_mesh, model)
 	if RealCar.has(model):
+		if has_meta("real_wheel"):                                    # the model's own steering wheel turns and carries the hands
+			var rw: Array = get_meta("real_wheel")
+			_wheel_pivot = rw[0]
+			_wheel_mesh = rw[1]
+		else:                                                         # no separable wheel in this model: keep the simple one visible so it still turns
+			for wn in _wheel_pivot.find_children("*", "VisualInstance3D", true, false):
+				wn.set_meta("real", true)
 		_hide_proc.call_deferred()
 
 

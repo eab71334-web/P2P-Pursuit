@@ -737,6 +737,25 @@ func _real_update(delta: float) -> void:
 		real.mod.reach = reach_k
 		real.mod.side = reach_side
 		real.mod.duck = duck_k
+		# driving: both hands ride the steering wheel (targets follow the wheel rim from the car)
+		var on_wheel := want == "sit_drive" and role == "driver" and custom_anim == "" and reach_k < 0.01 and not outside
+		_wheel_k = move_toward(_wheel_k, 1.0 if on_wheel else 0.0, delta * 4.0)
+		if _hand_tl == null:
+			_hand_tl = Node3D.new()
+			_hand_tr = Node3D.new()
+			add_child(_hand_tl)
+			add_child(_hand_tr)
+		_hand_tl.position = _wheel_l
+		_hand_tr.position = _wheel_r
+		if _wheel_k > 0.01:
+			real.mod.target = _hand_tl
+			real.mod.side = "L"
+			real.mod.reach = _wheel_k * (1.0 - reach_k)
+			real.mod.target2 = _hand_tr
+			real.mod.side2 = "R"
+			real.mod.reach2 = _wheel_k
+		else:
+			real.mod.reach2 = 0.0
 	if want == "sit_drive":
 		real.position = seat_o
 	elif want == "exit_car":
@@ -762,6 +781,9 @@ var reach_side := "L"
 var duck_k := 0.0
 var _roof_cache := {}
 var _gfix := 0.0
+var _wheel_k := 0.0
+var _hand_tl: Node3D = null
+var _hand_tr: Node3D = null
 
 
 ## keeps the soles on the ground in standing poses (a clip can leave the feet floating): lowest ankle sits at its idle height
