@@ -550,6 +550,17 @@ func set_aux_hand(side: String, car_pos: Vector3, k: float) -> void:
 	_aux_k[side] = k
 
 
+## realistic actor: world position of a fingertip area (middle finger knuckle) of a hand
+func real_hand_world(side: String) -> Vector3:
+	if real == null or real.mod == null:
+		return global_position
+	var sk := real.mod.get_parent() as Skeleton3D
+	var b := sk.find_bone("finger3-2." + side)
+	if b < 0:
+		b = sk.find_bone("wrist." + side)
+	return sk.global_transform * sk.get_bone_global_pose(b).origin
+
+
 ## realistic actor: right-hip pocket, avatar space
 func pocket_local() -> Vector3:
 	if real == null or real.mod == null:
@@ -766,8 +777,11 @@ func _real_update(delta: float) -> void:
 		# hands: both on the rim; a hand sent to an aux target (horn, stalk, ignition, pocket) leaves the rim and returns
 		var al := float(_aux_k["L"])
 		var ar := float(_aux_k["R"])
-		_hand_tl.position = _wheel_l.lerp(_aux["L"], al) if _wheel_k > 0.01 else _aux["L"]
-		_hand_tr.position = _wheel_r.lerp(_aux["R"], ar) if _wheel_k > 0.01 else _aux["R"]
+		# eased, arced travel: slow out / slow in, the hand lifts a little on the way (never a straight line)
+		var el := al * al * (3.0 - 2.0 * al)
+		var er := ar * ar * (3.0 - 2.0 * ar)
+		_hand_tl.position = (_wheel_l.lerp(_aux["L"], el) if _wheel_k > 0.01 else _aux["L"]) + Vector3(-0.03, 0.08, 0.0) * sin(PI * el)
+		_hand_tr.position = (_wheel_r.lerp(_aux["R"], er) if _wheel_k > 0.01 else _aux["R"]) + Vector3(0.03, 0.08, 0.0) * sin(PI * er)
 		var kl := maxf(_wheel_k, al)
 		var kr := maxf(_wheel_k, ar)
 		real.mod.hub = to_global((_wheel_l + _wheel_r) * 0.5)

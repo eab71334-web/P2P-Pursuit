@@ -1136,24 +1136,24 @@ func _key_show(v: bool) -> void:
 		key_node = Node3D.new()
 		var fob := MeshInstance3D.new()
 		var fm := BoxMesh.new()
-		fm.size = Vector3(0.034, 0.012, 0.05)
+		fm.size = Vector3(0.045, 0.016, 0.07)
 		fob.mesh = fm
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color(0.05, 0.05, 0.06)
 		m.roughness = 0.35
 		fob.material_override = m
-		fob.position = Vector3(0, 0, 0.03)
+		fob.position = Vector3(0, 0, 0.04)
 		key_node.add_child(fob)
 		var bl := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.008, 0.004, 0.04)
+		bm.size = Vector3(0.01, 0.005, 0.055)
 		bl.mesh = bm
 		var m2 := StandardMaterial3D.new()
 		m2.albedo_color = Color(0.8, 0.8, 0.85)
 		m2.metallic = 1.0
 		m2.roughness = 0.25
 		bl.material_override = m2
-		bl.position = Vector3(0, 0, -0.025)
+		bl.position = Vector3(0, 0, -0.035)
 		key_node.add_child(bl)
 		car.add_child(key_node)
 	key_node.visible = v
@@ -2039,7 +2039,7 @@ func _process(delta: float) -> void:
 			hand_av._aux_k[hand_side] = 0.0
 			hand_av = null
 	if key_follow and key_node != null and hand_av != null and is_instance_valid(hand_av) and hand_av._hand_tr != null:
-		key_node.global_position = hand_av._hand_tr.global_position + hand_av.global_basis.y * 0.02
+		key_node.global_position = hand_av.real_hand_world("R")
 	if toast_t > 0.0:
 		toast_t -= delta
 	toast_lbl.visible = toast_t > 0.0

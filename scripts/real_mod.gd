@@ -120,6 +120,23 @@ func _grip_hand(sk: Skeleton3D, side: String, target: Node3D, k: float) -> void:
 	var pg := sk.get_bone_global_pose(par).basis.get_rotation_quaternion()
 	var ng := delta * cur.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(wb, (pg.inverse() * ng).normalized())
+	_curl(sk, side, wb, k)
+
+
+## the fingers wrap round the rim: every joint bends toward the palm (thumb a little, the rest a lot)
+func _curl(sk: Skeleton3D, side: String, wb: int, k: float) -> void:
+	var c := _calib(sk, side, wb)
+	var wrest := sk.get_bone_global_rest(wb).basis.orthonormalized()
+	var axis_w: Vector3 = ((wrest * (c[0] as Vector3)).cross(wrest * (c[1] as Vector3))).normalized()
+	var deg := [[16.0, 22.0, 14.0], [55.0, 72.0, 42.0], [58.0, 74.0, 44.0], [60.0, 76.0, 46.0], [58.0, 72.0, 44.0]]
+	for fi in 5:
+		for j in 3:
+			var b := sk.find_bone("finger%d-%d.%s" % [fi + 1, j + 1, side])
+			if b < 0:
+				continue
+			var ax := (sk.get_bone_global_rest(b).basis.orthonormalized().inverse() * axis_w).normalized()
+			var q := Quaternion(ax, deg_to_rad(float((deg[fi] as Array)[j])) * k)
+			sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * q)
 
 
 func _frame(f: Vector3, n: Vector3) -> Basis:

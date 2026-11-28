@@ -851,9 +851,9 @@ func _process(d: float) -> void:
 				print("OW after enter: on_foot=", sc.on_foot, " seq=", sc.seq, " engine=", sc.car.engine_on)
 				var pc := Camera3D.new()
 				sc.car.add_child(pc)
-				pc.position = Vector3(0.5, 1.12, 0.85)
-				pc.look_at(sc.car.to_global(Vector3(-0.4, 0.85, -0.35)))
-				pc.fov = 85
+				pc.position = Vector3(0.6, 1.12, 0.75)
+				pc.look_at(sc.car.to_global(Vector3(-0.35, 0.8, -0.2)))
+				pc.fov = 55
 
 				pc.current = true
 				var da = sc.driver_av
@@ -872,6 +872,7 @@ func _process(d: float) -> void:
 						if bn.contains("hand") and not bn.contains("finger") and not bn.contains("thumb") and bn.length() < 12:
 							ln += "%s=%s " % [bn, sc.car.to_local(sk2.global_transform * sk2.get_bone_global_pose(bi).origin).snapped(Vector3(0.01, 0.01, 0.01))]
 					ln += " tgtR=%s key=%s eng=%s" % [sc.car.to_local(sc.driver_av._hand_tr.global_position).snapped(Vector3(0.01, 0.01, 0.01)), (sc.key_node.visible if sc.key_node else null), sc.car.engine_on]
+					ln += " handR=%s pocket=%s" % [sc.car.to_local(sc.driver_av.real_hand_world("R")).snapped(Vector3(0.01, 0.01, 0.01)), sc.car.to_local(sc.driver_av.to_global(sc.driver_av.pocket_local())).snapped(Vector3(0.01, 0.01, 0.01))]
 					print(ln)
 				if step == 62:
 					var cnt := 0
