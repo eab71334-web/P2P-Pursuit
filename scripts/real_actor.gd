@@ -5,6 +5,7 @@ extends Node3D
 ## idle walk run sit_drive reach_handle key_pocket exit_car enter_car close_door. Faces -Z, origin at the feet.
 
 const SRC := "res://assets/realistic/driver.glb"
+const SRC163 := "res://assets/realistic/human163.glb"   # MakeHuman default rig (CC0): 163 bones incl. face, toes, every finger joint
 const LOOPS := ["idle", "walk", "jog", "run", "sit_drive", "turn_L", "turn_R"]
 var player: AnimationPlayer
 var cur := ""
@@ -15,13 +16,21 @@ static func available() -> bool:
 
 
 func setup() -> bool:
-	var ps := load(SRC) as PackedScene
+	var src := SRC
+	if OS.get_environment("OWRIG") == "163" or Gfx.human_rig == "163":
+		src = SRC163
+	var ps := load(src) as PackedScene
 	if ps == null:
 		return false
 	var root := ps.instantiate()
 	add_child(root)
 	root.rotation.y = PI
 	player = root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if player == null and src == SRC163:                 # the generated 163-bone character carries no clips: the pro clips are retargeted onto it
+		player = AnimationPlayer.new()
+		root.add_child(player)
+		player.add_animation_library("", AnimationLibrary.new())
+		player.root_node = player.get_path_to(root)
 	if player == null:
 		return false
 	_retarget_ual(root)
