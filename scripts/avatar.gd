@@ -791,6 +791,19 @@ func _real_update(delta: float) -> void:
 		var gr := _wheel_k * (1.0 - ar)
 		real.mod.grip = 0.0
 		real.mod.grip2 = 0.0
+		for sd in ["L", "R"]:
+			var ax := float(_aux_k[sd])
+			var wg := _wheel_k * (1.0 - ax)
+			var lst := []
+			if reach_k > 0.01 and reach_side == sd:
+				lst.append(["grip", reach_k])                   # fingers close round the door handle
+			if wg > 0.01:
+				lst.append(["grip", wg])
+			if ax > 0.01:
+				lst.append([str(finger_pose[sd]) if str(finger_pose[sd]) != "" else "point", ax])
+			if lst.is_empty() and not outside:
+				lst.append(["relax", 1.0])                      # a resting hand is never flat
+			real.mod.poses[sd] = lst
 		if reach_k > 0.01:                                  # the door handle owns slot 1; the other hand may still hold on
 			real.mod.target2 = _hand_tr if reach_side == "L" else _hand_tl
 			real.mod.side2 = "R" if reach_side == "L" else "L"
@@ -833,6 +846,7 @@ var duck_k := 0.0
 var _roof_cache := {}
 var _gfix := 0.0
 var _wheel_k := 0.0
+var finger_pose := {"L": "", "R": ""}   # what a hand sent to an aux target does with its fingers ("" = point)
 var _hand_tl: Node3D = null
 var _hand_tr: Node3D = null
 

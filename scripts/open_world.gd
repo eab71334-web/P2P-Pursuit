@@ -1097,6 +1097,7 @@ func _hand(av: Avatar, side: String, mode: String) -> void:
 	hand_av = av
 	hand_side = side
 	hand_mode = mode
+	av.finger_pose[side] = {"key": "pinch", "pocket": "relax", "door": "grip"}.get(mode, "")
 
 
 ## realistic actor: one arm follows the door handle (k 0..1), `duck` bows the head to clear the roof

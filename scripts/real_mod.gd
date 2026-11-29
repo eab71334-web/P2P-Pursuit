@@ -44,6 +44,10 @@ func _process_modification() -> void:
 	_grip_hand(sk, side, target, grip)
 	_reach_arm(sk, side2, target2, reach2)
 	_grip_hand(sk, side2, target2, grip2)
+	for sd in ["L", "R"]:
+		var wbi := sk.find_bone("wrist." + sd)
+		if wbi >= 0:
+			_fingers(sk, sd, wbi, poses[sd])
 
 
 func _reach_arm(sk: Skeleton3D, side: String, target: Node3D, reach: float) -> void:
@@ -120,22 +124,59 @@ func _grip_hand(sk: Skeleton3D, side: String, target: Node3D, k: float) -> void:
 	var pg := sk.get_bone_global_pose(par).basis.get_rotation_quaternion()
 	var ng := delta * cur.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(wb, (pg.inverse() * ng).normalized())
-	_curl(sk, side, wb, k)
 
 
-## the fingers wrap round the rim: every joint bends toward the palm (thumb a little, the rest a lot)
-func _curl(sk: Skeleton3D, side: String, wb: int, k: float) -> void:
+## finger poses: degrees per joint (knuckle, middle, tip) for thumb, index, middle, ring, pinky + sideways spread at the knuckle
+const POSES := {
+	"relax": {"t": [8, 10, 8], "f": [[14, 22, 14], [20, 28, 16], [24, 32, 18], [28, 34, 20]], "sp": [0, 2, 0, -2, -4], "ts": 0},
+	"grip": {"t": [16, 24, 16], "f": [[52, 70, 40], [58, 74, 44], [60, 76, 46], [58, 72, 44]], "sp": [0, 0, 0, 0, 0], "ts": -10},
+	"point": {"t": [20, 26, 14], "f": [[0, 2, 0], [78, 92, 60], [82, 96, 62], [84, 98, 64]], "sp": [0, 4, 0, 0, 0], "ts": -6},
+	"pinch": {"t": [26, 32, 22], "f": [[44, 50, 34], [46, 62, 42], [50, 66, 44], [54, 70, 46]], "sp": [0, 0, 2, 4, 6], "ts": -22},
+}
+var poses := {"L": [], "R": []}      # per hand: [[pose name, weight], ...]; weights blend (all 15 finger bones are driven)
+
+
+func _fingers(sk: Skeleton3D, side: String, wb: int, list: Array) -> void:
+	if list.is_empty():
+		return
 	var c := _calib(sk, side, wb)
+	if c.is_empty():
+		return
 	var wrest := sk.get_bone_global_rest(wb).basis.orthonormalized()
-	var axis_w: Vector3 = ((wrest * (c[0] as Vector3)).cross(wrest * (c[1] as Vector3))).normalized()
-	var deg := [[16.0, 22.0, 14.0], [55.0, 72.0, 42.0], [58.0, 74.0, 44.0], [60.0, 76.0, 46.0], [58.0, 72.0, 44.0]]
+	var f_w: Vector3 = wrest * (c[0] as Vector3)
+	var n_w: Vector3 = wrest * (c[1] as Vector3)
+	var curl_ax := f_w.cross(n_w).normalized()          # bends fingers toward the palm
+	var spread_ax := n_w                                 # swings a finger sideways
+	var side_dir := n_w.cross(f_w).normalized()
+	var base3 := sk.get_bone_global_rest(sk.find_bone("finger3-1." + side)).origin
 	for fi in 5:
+		var b1 := sk.find_bone("finger%d-1.%s" % [fi + 1, side])
+		if b1 < 0:
+			continue
+		var out_sign := 1.0
+		if fi != 2:
+			out_sign = 1.0 if side_dir.dot(sk.get_bone_global_rest(b1).origin - base3) > 0.0 else -1.0
+		var sp := 0.0
+		var cur := [0.0, 0.0, 0.0]
+		for e in list:
+			var tbl: Dictionary = POSES[str(e[0])]
+			var w := float(e[1])
+			if fi == 0:
+				for j in 3:
+					cur[j] += float((tbl["t"] as Array)[j]) * w
+				sp += float(tbl["ts"]) * w
+			else:
+				for j in 3:
+					cur[j] += float(((tbl["f"] as Array)[fi - 1] as Array)[j]) * w
+				sp += float((tbl["sp"] as Array)[fi]) * w
 		for j in 3:
 			var b := sk.find_bone("finger%d-%d.%s" % [fi + 1, j + 1, side])
 			if b < 0:
 				continue
-			var ax := (sk.get_bone_global_rest(b).basis.orthonormalized().inverse() * axis_w).normalized()
-			var q := Quaternion(ax, deg_to_rad(float((deg[fi] as Array)[j])) * k)
+			var br := sk.get_bone_global_rest(b).basis.orthonormalized().inverse()
+			var q := Quaternion((br * curl_ax).normalized(), deg_to_rad(cur[j]))
+			if j == 0 and absf(sp) > 0.01:
+				q = Quaternion((br * spread_ax).normalized(), deg_to_rad(sp * out_sign)) * q
 			sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * q)
 
 
