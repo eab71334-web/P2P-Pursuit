@@ -853,6 +853,10 @@ func _process(d: float) -> void:
 				sc.car.add_child(pc)
 				pc.position = Vector3(0.6, 1.12, 0.75)
 				pc.look_at(sc.car.to_global(Vector3(-0.35, 0.8, -0.2)))
+				if OS.get_environment("FRONT") != "":
+					pc.position = Vector3(-0.45, 1.5, -2.1)
+					pc.look_at(sc.car.to_global(Vector3(-0.45, 1.0, 0.2)))
+					pc.fov = 40
 				pc.fov = 55
 
 				pc.current = true

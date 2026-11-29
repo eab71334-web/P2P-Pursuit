@@ -87,9 +87,99 @@ for i in range(NB):
 for i in range(NB):
     if P[i][1]>top-0.095 and abs(P[i][2])<0.2 and dom[i]=='head' and P[i][1]>top-0.10:
         C[i]=HAIR
+
+import random
+def noisy(c,pos,amt=0.05):
+    h=(math.sin(pos[0]*91.7+pos[1]*57.3+pos[2]*33.1)*43758.5453)%1.0
+    f=1.0+(h-0.5)*2*amt
+    return (min(1,c[0]*f),min(1,c[1]*f),min(1,c[2]*f))
+prims=[]   # each: dict(P,N,C,UV,J,W,idx,mat)
+prims.append(dict(P=P,N=N,C=C,UV=None,J=J,W=W,idx=[(remap[a],remap[b],remap[c]) for a,b,c in faces],mat=0))
+
+def shell(sel,off,color,mat,amt=0.05,extra_ok=None):
+    ids=sorted(set())
+    inset=set(sel)
+    tris=[(remap[a],remap[b],remap[c]) for a,b,c in faces if remap[a] in inset and remap[b] in inset and remap[c] in inset]
+    used_v=sorted({v for t in tris for v in t})
+    m={o:n for n,o in enumerate(used_v)}
+    PP=[tuple(P[v][k]+N[v][k]*(off(v) if callable(off) else off) for k in range(3)) for v in used_v]
+    prims.append(dict(P=PP,N=[N[v] for v in used_v],C=[noisy(color(v) if callable(color) else color,P[v],amt) for v in used_v],UV=None,
+        J=[J[v] for v in used_v],W=[W[v] for v in used_v],idx=[(m[a],m[b],m[c]) for a,b,c in tris],mat=mat))
+    print('shell',len(used_v),'verts',len(tris),'tris')
+
+def isb(i,*pre):
+    return any(dom[i].startswith(p) for p in pre)
+H_SHIRT=(0.16,0.40,0.80); H_JEANS=(0.10,0.14,0.27); H_SHOE=(0.09,0.09,0.10); H_HAIR=(0.07,0.045,0.03)
+shoe=set(i for i in range(NB) if isb(i,'foot','toe') or (isb(i,'lowerleg') and P[i][1]<0.09))
+shirt=set(i for i in range(NB) if isb(i,'spine','clavicle','breast','shoulder','upperarm'))
+pants=set(i for i in range(NB) if (dom[i]=='root' or isb(i,'pelvis','upperleg','lowerleg')) and i not in shoe)
+shell(shirt,0.010,H_SHIRT,1,0.06)
+shell(pants,0.007,H_JEANS,1,0.05)
+shell(shoe,0.012,H_SHOE,1,0.03)
+# hair: scalp shell above the hairline, longer at the back/sides
+top=max(p[1] for p in P)
+hair=set()
+for i in range(NB):
+    if dom[i] in ('head','neck01','neck02','neck03') or dom[i].startswith('special') or dom[i].startswith('jaw'):
+        y=P[i][1]; z=P[i][2]
+        if y>top-0.085 or (z<0.005 and y>top-0.175 and abs(P[i][0])<0.11):
+            hair.add(i)
+shell(hair,0.016,H_HAIR,2,0.10)
+# eyes (MakeHuman high-poly eyes, fitted to the base mesh through the .mhclo barycentric table)
+E=D+'eyes/high-poly/'
+ev=[];evt=[];ef=[]
+for ln in open(E+'high-poly.obj'):
+    if ln.startswith('v '): ev.append(tuple(map(float,ln.split()[1:4])))
+    elif ln.startswith('vt '): evt.append(tuple(map(float,ln.split()[1:3])))
+    elif ln.startswith('f '): ef.append([tuple(int(x)-1 if x else -1 for x in t.split('/')[:2]) for t in ln.split()[1:]])
+fit=[];scale={}
+sec=False
+for ln in open(E+'high-poly.mhclo'):
+    t=ln.split()
+    if not t or ln.startswith('#'): continue
+    if t[0] in ('x_scale','y_scale','z_scale'): scale[t[0][0]]=(int(t[1]),int(t[2]),float(t[3]))
+    elif t[0]=='verts': sec=True
+    elif sec and len(t)==9: fit.append(t)
+    elif sec and t[0] in ('delete_verts','material','z_depth') : pass
+def sc(ax):
+    a,b,ref=scale[ax]; k={'x':0,'y':1,'z':2}[ax]
+    return abs(verts[a][k]-verts[b][k])/ref
+sx,sy,sz=sc('x'),sc('y'),sc('z')
+print('eye scales',sx,sy,sz,'fit rows',len(fit),'eye verts',len(ev))
+EP=[]
+for t in fit:
+    a,b,c=int(t[0]),int(t[1]),int(t[2]); w=[float(x) for x in t[3:6]]; o=[float(x) for x in t[6:9]]
+    p=[w[0]*verts[a][k]+w[1]*verts[b][k]+w[2]*verts[c][k] for k in range(3)]
+    p[0]+=o[0]*sx; p[1]+=o[1]*sy; p[2]+=o[2]*sz
+    EP.append((p[0]*S,p[1]*S-ymin,p[2]*S))
+# expand to (v,vt) pairs
+pm={};EPP=[];EUV=[];EIDX=[]
+for f in ef:
+    ids=[]
+    for v,vt in f:
+        key=(v,vt)
+        if key not in pm:
+            pm[key]=len(EPP); EPP.append(EP[v]); EUV.append((evt[vt][0],1-evt[vt][1]) if vt>=0 else (0,0))
+        ids.append(pm[key])
+    for k in range(1,len(ids)-1): EIDX.append((ids[0],ids[k],ids[k+1]))
+bL=bidx['eye.L']; bR=bidx['eye.R']
+mid=0.0
+EJ=[[bL if p[0]>0 else bR,0,0,0] for p in EPP]
+EW=[[1.0,0,0,0] for _ in EPP]
+# normals
+EN=[[0.0,0.0,0.0] for _ in EPP]
+for a,b,c in EIDX:
+    ux=[EPP[b][i]-EPP[a][i] for i in range(3)]; vx=[EPP[c][i]-EPP[a][i] for i in range(3)]
+    n=[ux[1]*vx[2]-ux[2]*vx[1],ux[2]*vx[0]-ux[0]*vx[2],ux[0]*vx[1]-ux[1]*vx[0]]
+    for k in (a,b,c):
+        for i in range(3): EN[k][i]+=n[i]
+for n in EN:
+    l=math.sqrt(sum(x*x for x in n)) or 1
+    for i in range(3): n[i]/=l
+prims.append(dict(P=EPP,N=EN,C=None,UV=EUV,J=EJ,W=EW,idx=EIDX,mat=3))
+# eyebrows: dark thin patches painted on the face (vertex colour of the base mesh above the eyes)
 # --- gltf buffers
-buf=bytearray()
-views=[]; accs=[]
+buf=bytearray(); views=[]; accs=[]
 def addview(data,target=None):
     while len(buf)%4: buf.append(0)
     off=len(buf); buf.extend(data)
@@ -100,22 +190,25 @@ def addacc(view,ct,count,t,mn=None,mx=None):
     a={'bufferView':view,'componentType':ct,'count':count,'type':t}
     if mn: a['min']=mn; a['max']=mx
     accs.append(a); return len(accs)-1
-pos=b''.join(struct.pack('<3f',*p) for p in P)
-a_pos=addacc(addview(pos,34962),5126,NB,'VEC3',[min(p[i] for p in P) for i in range(3)],[max(p[i] for p in P) for i in range(3)])
-a_nrm=addacc(addview(b''.join(struct.pack('<3f',*n) for n in N),34962),5126,NB,'VEC3')
-a_col=addacc(addview(b''.join(struct.pack('<4f',*c,1.0) for c in C),34962),5126,NB,'VEC4')
-a_j=addacc(addview(b''.join(struct.pack('<4H',*j) for j in J),34962),5123,NB,'VEC4')
-a_w=addacc(addview(b''.join(struct.pack('<4f',*w) for w in W),34962),5126,NB,'VEC4')
-idx=b''.join(struct.pack('<3I',remap[a],remap[b],remap[c]) for a,b,c in faces)
-a_idx=addacc(addview(idx,34963),5125,len(faces)*3,'SCALAR')
+gp=[]
+for pr in prims:
+    n=len(pr['P']); at={}
+    at['POSITION']=addacc(addview(b''.join(struct.pack('<3f',*p) for p in pr['P']),34962),5126,n,'VEC3',[min(p[i] for p in pr['P']) for i in range(3)],[max(p[i] for p in pr['P']) for i in range(3)])
+    at['NORMAL']=addacc(addview(b''.join(struct.pack('<3f',*q) for q in pr['N']),34962),5126,n,'VEC3')
+    if pr['C'] is not None: at['COLOR_0']=addacc(addview(b''.join(struct.pack('<4f',*c,1.0) for c in pr['C']),34962),5126,n,'VEC4')
+    if pr['UV'] is not None: at['TEXCOORD_0']=addacc(addview(b''.join(struct.pack('<2f',*u) for u in pr['UV']),34962),5126,n,'VEC2')
+    at['JOINTS_0']=addacc(addview(b''.join(struct.pack('<4H',*j) for j in pr['J']),34962),5123,n,'VEC4')
+    at['WEIGHTS_0']=addacc(addview(b''.join(struct.pack('<4f',*w) for w in pr['W']),34962),5126,n,'VEC4')
+    ia=addacc(addview(b''.join(struct.pack('<3I',*t) for t in pr['idx']),34963),5125,len(pr['idx'])*3,'SCALAR')
+    gp.append({'attributes':at,'indices':ia,'material':pr['mat']})
 ibm=b''
 for b in order:
     h=head[b]
     ibm+=struct.pack('<16f',1,0,0,0, 0,1,0,0, 0,0,1,0, -h[0],-h[1],-h[2],1)
 a_ibm=addacc(addview(ibm),5126,len(order),'MAT4')
-nodes=[]
-# node 0 = skin mesh, then bones
-nodes.append({'name':'Body','mesh':0,'skin':0})
+png=open(D+'eyes/materials/brown_eye.png','rb').read()
+img_view=addview(png)
+nodes=[{'name':'Body','mesh':0,'skin':0}]
 base=1
 for b in order:
     p=bones[b]['parent']; h=head[b]
@@ -128,14 +221,14 @@ for b in order:
     else: roots.append(base+bidx[b])
 for n in nodes:
     if 'children' in n and not n['children']: del n['children']
-armature={'name':'Armature','children':roots}
-nodes.append(armature)
-arm=len(nodes)-1
-scene_nodes=[0,arm]
-g={'asset':{'version':'2.0','generator':'mkchar'},
- 'scene':0,'scenes':[{'nodes':scene_nodes}],'nodes':nodes,
- 'meshes':[{'name':'Body','primitives':[{'attributes':{'POSITION':a_pos,'NORMAL':a_nrm,'COLOR_0':a_col,'JOINTS_0':a_j,'WEIGHTS_0':a_w},'indices':a_idx,'material':0}]}],
- 'materials':[{'name':'Skin','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.75}}],
+nodes.append({'name':'Armature','children':roots}); arm=len(nodes)-1
+g={'asset':{'version':'2.0','generator':'mkchar'},'scene':0,'scenes':[{'nodes':[0,arm]}],'nodes':nodes,
+ 'meshes':[{'name':'Body','primitives':gp}],
+ 'materials':[{'name':'Skin','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.7}},
+   {'name':'Cloth','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.95}},
+   {'name':'Hair','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.55}},
+   {'name':'Eye','pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0.0,'roughnessFactor':0.15}}],
+ 'images':[{'bufferView':img_view,'mimeType':'image/png'}],'textures':[{'source':0}],
  'skins':[{'joints':[base+i for i in range(len(order))],'inverseBindMatrices':a_ibm,'skeleton':arm}],
  'accessors':accs,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
 js=json.dumps(g).encode()
