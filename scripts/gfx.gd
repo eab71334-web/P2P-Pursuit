@@ -75,6 +75,8 @@ func detect() -> String:
 			weak_gpu = true
 	if weak_gpu or cores <= 3:
 		return "weak" if (cores <= 4 and weak_gpu) else "low"
+	if realistic:
+		return "ultra"      # realistic experiment: full resolution + 4x MSAA by default (the soft, jagged look was the complaint)
 	return "medium"         # default for every normal device; players can raise it to High / Ultra in the settings
 
 
