@@ -699,7 +699,7 @@ var real: RealActor = null    # EXPERIMENTAL realistic human (replaces every blo
 
 
 func enable_real() -> void:
-	if real != null or not RealActor.available():
+	if real != null or not Gfx.realistic or not RealActor.available():
 		return
 	real = RealActor.new()
 	if not real.setup():

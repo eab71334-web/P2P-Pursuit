@@ -8,7 +8,7 @@ const RARITY_COLOR := [Color(0.7, 0.75, 0.82), Color(0.25, 0.6, 1.0), Color(0.7,
 const RARITY_NAME := [["Common", "عادي"], ["Rare", "نادر"], ["Epic", "ملحمي"], ["Legendary", "أسطوري"]]
 
 # power = engine force x, top = top speed km/h, grip = tyre grip x, armor = damage taken x (lower = tougher)
-const CARS := {
+static var CARS := {
 	"hatch": {"n": ["Jag F-Coupe", "جاغ F كوبيه"], "r": 0, "price": 0, "lvl": 1, "power": 1.0, "top": 165.0, "grip": 1.0, "armor": 1.0,
 		"d": ["Balanced starter rally car", "سيارة رالي متوازنة للبداية"]},
 	"buggy": {"n": ["Dune Buggy", "بقي الكثبان"], "r": 1, "price": 2500, "lvl": 5, "power": 0.95, "top": 150.0, "grip": 1.25, "armor": 0.9,
@@ -30,7 +30,22 @@ const CARS := {
 	"hyper": {"n": ["Ryu GT-R", "ريو GT-R"], "r": 3, "price": 50000, "lvl": 5, "power": 1.5, "top": 225.0, "grip": 1.2, "armor": 1.05,
 		"d": ["The ultimate machine", "الوحش الأخير"], "drop": 0.3, "paint": "black", "stripe": "none", "rim": "black"},
 }
-const CAR_ORDER := ["hatch", "m4", "gt3", "hyper"]     # EXPERIMENT: only the 4 realistic cars (the cube cars are removed from the shop)
+const REAL_ORDER := ["hatch", "m4", "gt3", "hyper"]
+const CUBE_ORDER := ["hatch", "buggy", "muscle", "sierra", "pickup", "charger", "coupe", "m4", "gt3", "hyper"]
+static var CAR_ORDER: Array = REAL_ORDER.duplicate()          # the shop list; switched by Gfx.realistic (Settings > Style)
+const REAL_NAMES := {"hatch": ["Jag F-Coupe", "جاغ F كوبيه"], "coupe": ["Stern C-Coupe", "ستيرن C كوبيه"], "m4": ["Bavaria M-400", "بافاريا M-400"],
+	"gt3": ["Stuttgart GT-4", "شتوتغارت GT-4"], "hyper": ["Ryu GT-R", "ريو GT-R"]}
+const CUBE_NAMES := {"hatch": ["Rally Hatch RX", "رالي هاتش RX"], "coupe": ["Apex Coupe", "أبكس كوبيه"], "m4": ["M4 Competition", "إم 4 كومبيتشن"],
+	"gt3": ["GT3 Racer", "جي تي 3 ريسر"], "hyper": ["Phantom Hyper", "فانتوم هايبر"]}
+
+
+## Realistic style = the 4 glTF cars; cube style = the original block cars
+static func apply_style(realistic: bool) -> void:
+	CAR_ORDER = (REAL_ORDER if realistic else CUBE_ORDER).duplicate()
+	var names: Dictionary = REAL_NAMES if realistic else CUBE_NAMES
+	for id in names:
+		if CARS.has(id):
+			(CARS[id] as Dictionary)["n"] = names[id]
 
 # metal / rough control the paint finish
 const PAINTS := {

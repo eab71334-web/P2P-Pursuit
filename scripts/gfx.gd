@@ -63,6 +63,7 @@ func _ready() -> void:
 	if preset == "auto":
 		_apply_preset(detect())
 	apply()
+	Catalog.apply_style(realistic)
 	get_tree().root.size_changed.connect(apply_viewport)
 
 
@@ -210,6 +211,7 @@ func save() -> void:
 	cf.set_value("gfx", "smart_buttons", smart_buttons)
 	cf.set_value("gfx", "ui_mirror", ui_mirror)
 	cf.set_value("gfx", "human_chars", human_chars)
+	cf.set_value("gfx", "realistic", realistic)
 	cf.set_value("gfx", "handling", handling)
 	cf.set_value("gfx", "vol_master", vol_master)
 	cf.set_value("gfx", "vol_radio", vol_radio)
@@ -230,6 +232,7 @@ func _load() -> void:
 	smart_buttons = cf.get_value("gfx", "smart_buttons", true)
 	ui_mirror = cf.get_value("gfx", "ui_mirror", false)
 	human_chars = cf.get_value("gfx", "human_chars", false)
+	realistic = cf.get_value("gfx", "realistic", true)
 	handling = cf.get_value("gfx", "handling", "balanced")
 	vol_master = cf.get_value("gfx", "vol_master", 1.0)
 	vol_radio = cf.get_value("gfx", "vol_radio", 0.7)
