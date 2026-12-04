@@ -24,7 +24,8 @@ class Backdrop extends Control:
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
-		if Gfx.realistic:
+		var bgv := OS.get_environment("BGV")
+		if Gfx.realistic and bgv != "old":
 			if _city == null and ResourceLoader.exists("res://assets/ui/menu_track.jpg"):
 				_city = load("res://assets/ui/menu_track.jpg")
 			if _city != null:                                   # blurred night race-track backdrop, darkened toward the edges so the UI stays readable
@@ -35,14 +36,19 @@ class Backdrop extends Control:
 				draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
 					PackedColorArray([Color(0.02, 0.025, 0.035, 0.2), Color(0.02, 0.025, 0.035, 0.2), Color(0.02, 0.025, 0.035, 0.72), Color(0.02, 0.025, 0.035, 0.72)]))
 				draw_rect(Rect2(0, 0, w * 0.22, h), Color(0.02, 0.025, 0.035, 0.28))
+				_streaks(w, h, 1.9)
 				return
 		for i in 20:
 			var f := float(i) / 20.0
 			draw_rect(Rect2(0, h * f, w, h / 20.0 + 1), Color(0.035, 0.04, 0.052).lerp(Color(0.085, 0.09, 0.11), f))
-		# slow diagonal light streaks
+		_streaks(w, h, 1.0)
+
+
+	## slow diagonal orange light streaks
+	func _streaks(w: float, h: float, gain: float) -> void:
 		for k in 7:
 			var x := fposmod(k * w / 6.0 + t * (14.0 + k * 3.0), w + 400.0) - 200.0
-			var a := 0.035 + 0.02 * sin(t * 0.7 + k)
+			var a := (0.035 + 0.02 * sin(t * 0.7 + k)) * gain
 			draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 26, 0), Vector2(x - 220, h), Vector2(x - 246, h)]), Color(1.0, 0.47, 0.1, a))
 
 

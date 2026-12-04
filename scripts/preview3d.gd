@@ -192,6 +192,7 @@ func _studio(e: Environment, pod: MeshInstance3D) -> void:
 		var ra := RealActor.new()
 		vp.add_child(ra)
 		if ra.setup():
+			ra.apply_outfit(Profile.outfit)
 			ra.position = Vector3(3.9 * side, 0.0, 2.0)
 			ra.rotation.y = side * 0.45
 			ra.scale = Vector3.ONE * 1.05
