@@ -33,6 +33,7 @@ var _t := 0.0
 var _flash := 0.0
 var _ring: MeshInstance3D
 var _actor: RealActor = null
+var _pa: RealActor = null   # character-page model
 
 
 func _init() -> void:
@@ -283,6 +284,10 @@ func _clear() -> void:
 		pivot.remove_child(car)
 		car.free()
 		car = null
+	if _pa != null and is_instance_valid(_pa):
+		pivot.remove_child(_pa)
+		_pa.free()
+	_pa = null
 	if avatar:
 		pivot.remove_child(avatar)
 		avatar.free()
@@ -306,6 +311,23 @@ func show_car(lo: Dictionary) -> void:
 
 func show_avatar(outfit: Dictionary) -> void:
 	_clear()
+	if Gfx.realistic and RealActor.available():
+		var ra := RealActor.new()
+		pivot.add_child(ra)
+		if ra.setup():
+			ra.apply_outfit(outfit)
+			ra.position = Vector3(0, 0.0, 0)
+			ra.scale = Vector3.ONE * 1.1
+			ra.rotation.y = PI
+			ra.play("idle")
+			_pa = ra
+			avatar = null
+			cam.position = Vector3(0, 1.15, 4.1)
+			cam.look_at(Vector3(0, 0.92, 0))
+			_flash = 1.0
+			_kick()
+			return
+		ra.queue_free()
 	avatar = Avatar.new()
 	avatar.role = "preview"
 	avatar.standing = true
@@ -332,6 +354,11 @@ func _kick() -> void:
 
 
 func play_emote(id: String) -> void:
+	if Gfx.realistic and _pa != null and is_instance_valid(_pa):
+		var tw := create_tween()
+		tw.tween_property(_pa, "rotation:y", PI + TAU, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(func(): _pa.rotation.y = PI)
+		return
 	if avatar:
 		avatar.play_emote(id)
 
@@ -346,7 +373,7 @@ func _process(d: float) -> void:
 	if view != "car" and not hero and not _free:
 		yaw = lerp_angle(yaw, _tyaw, clampf(d * 3.5, 0.0, 1.0))
 	pivot.rotation.y = yaw
-	if not hero and avatar == null and _cam_ready:
+	if not hero and avatar == null and _pa == null and _cam_ready:
 		var k := clampf(d * 4.0, 0.0, 1.0)
 		cam.position = cam.position.lerp(_tpos, k)
 		cam.fov = lerpf(cam.fov, _tfov, k)

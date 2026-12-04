@@ -1400,7 +1400,8 @@ func _tab_character() -> Control:
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(right)
-	var br := _browser(Catalog.OUTFIT_ORDER + ["emote"], func(slot: String, id: String):
+	var slots: Array = ["skin", "shirt", "pants", "shoes"] if Gfx.realistic else Catalog.OUTFIT_ORDER
+	var br := _browser(slots + ["emote"], func(slot: String, id: String):
 		if slot == "emote":
 			preview.play_emote(id)
 		else:

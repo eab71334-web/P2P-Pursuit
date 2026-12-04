@@ -45,6 +45,28 @@ func setup() -> bool:
 	return true
 
 
+## Tint the generated character's materials from a Profile outfit (skin / shirt / pants / shoes / hair colours)
+func apply_outfit(o: Dictionary, hair := Color(0.1, 0.06, 0.04)) -> void:
+	var cols := {"Skin": _oc(Catalog.SKINS, o.get("skin", "s0")) * 0.86, "Shirt": _oc(Catalog.SHIRTS, o.get("shirt", "team")),
+		"Pants": _oc(Catalog.PANTS, o.get("pants", "navy")), "Shoes": _oc(Catalog.SHOES, o.get("shoes", "white")), "Hair": hair}
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if mat != null and cols.has(mat.resource_name):
+				var d := mat.duplicate() as BaseMaterial3D
+				d.albedo_color = cols[mat.resource_name]
+				m.set_surface_override_material(i, d)
+
+
+func _oc(tbl: Dictionary, id) -> Color:
+	var e: Dictionary = tbl.get(str(id), {})
+	var c: Color = e.get("c", Color.WHITE)
+	return c if c.a > 0.1 else Color(0.75, 0.12, 0.15)   # "team" colours = red
+
+
 ## Professional clips from the Universal Animation Library replace the hand-keyed ones (same names), retargeted onto this skeleton
 const UAL_MAP := {"idle": "Idle", "walk": "Walk", "jog": "Jog_Fwd", "run": "Sprint", "sit_drive": "Driving", "enter_car": "Sitting_Enter",
 	"exit_car": "Sitting_Exit", "reach_handle": "Interact", "close_door": "Push"}

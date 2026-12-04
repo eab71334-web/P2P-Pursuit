@@ -459,6 +459,13 @@ func _process(d: float) -> void:
 				get_tree().current_scene._show_result(1, 108.4)
 			elif step == 3 and t > _rt + 3.5:
 				step = 4; shot("result"); get_tree().quit()
+		"chartab":
+			if step == 0 and t > 2.5:
+				step = 1; Profile.level = 20; Profile.coins = 99999; sc.hub.select("character")
+			elif step == 1 and t > 5.0:
+				step = 2; shot("char0")
+			elif step == 2 and t > 5.5:
+				get_tree().quit()
 		"shop":
 			if step == 0 and t > 2.5:
 				step = 1; sc.hub.select("shop")

@@ -68,7 +68,7 @@ for n in N:
     l=math.sqrt(sum(x*x for x in n)) or 1
     for i in range(3): n[i]/=l
 # --- outfit by dominant bone (vertex colours)
-SKIN=(0.80,0.58,0.46); SHIRT=(0.18,0.42,0.78); JEANS=(0.12,0.16,0.28); SHOE=(0.10,0.10,0.11); HAIR=(0.06,0.04,0.03)
+SKIN=(0.97,0.95,0.94); SHIRT=SKIN; JEANS=SKIN; SHOE=SKIN; HAIR=SKIN   # near-white vertex colours: the game tints each material at runtime
 def colour(i):
     b=dom[i]; y=P[i][1]
     if re.match(r'(spine|clavicle|breast|shoulder)',b) or b.startswith('upperarm') or b.startswith('lowerarm') and False:
@@ -109,13 +109,13 @@ def shell(sel,off,color,mat,amt=0.05,extra_ok=None):
 
 def isb(i,*pre):
     return any(dom[i].startswith(p) for p in pre)
-H_SHIRT=(0.16,0.40,0.80); H_JEANS=(0.10,0.14,0.27); H_SHOE=(0.09,0.09,0.10); H_HAIR=(0.07,0.045,0.03)
+H_SHIRT=H_JEANS=H_SHOE=H_HAIR=(0.95,0.95,0.95)
 shoe=set(i for i in range(NB) if isb(i,'foot','toe') or (isb(i,'lowerleg') and P[i][1]<0.09))
 shirt=set(i for i in range(NB) if isb(i,'spine','clavicle','breast','shoulder','upperarm'))
 pants=set(i for i in range(NB) if (dom[i]=='root' or isb(i,'pelvis','upperleg','lowerleg')) and i not in shoe)
 shell(shirt,0.010,H_SHIRT,1,0.06)
-shell(pants,0.007,H_JEANS,1,0.05)
-shell(shoe,0.012,H_SHOE,1,0.03)
+shell(pants,0.007,H_JEANS,2,0.05)
+shell(shoe,0.012,H_SHOE,3,0.03)
 # hair: scalp shell above the hairline, longer at the back/sides
 top=max(p[1] for p in P)
 hair=set()
@@ -124,7 +124,7 @@ for i in range(NB):
         y=P[i][1]; z=P[i][2]
         if y>top-0.085 or (z<0.005 and y>top-0.175 and abs(P[i][0])<0.11):
             hair.add(i)
-shell(hair,0.016,H_HAIR,2,0.10)
+shell(hair,0.016,H_HAIR,4,0.10)
 # eyes (MakeHuman high-poly eyes, fitted to the base mesh through the .mhclo barycentric table)
 E=D+'eyes/high-poly/'
 ev=[];evt=[];ef=[]
@@ -176,7 +176,7 @@ for a,b,c in EIDX:
 for n in EN:
     l=math.sqrt(sum(x*x for x in n)) or 1
     for i in range(3): n[i]/=l
-prims.append(dict(P=EPP,N=EN,C=None,UV=EUV,J=EJ,W=EW,idx=EIDX,mat=3))
+prims.append(dict(P=EPP,N=EN,C=None,UV=EUV,J=EJ,W=EW,idx=EIDX,mat=5))
 # eyebrows: dark thin patches painted on the face (vertex colour of the base mesh above the eyes)
 # --- gltf buffers
 buf=bytearray(); views=[]; accs=[]
@@ -225,8 +225,10 @@ nodes.append({'name':'Armature','children':roots}); arm=len(nodes)-1
 g={'asset':{'version':'2.0','generator':'mkchar'},'scene':0,'scenes':[{'nodes':[0,arm]}],'nodes':nodes,
  'meshes':[{'name':'Body','primitives':gp}],
  'materials':[{'name':'Skin','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.7}},
-   {'name':'Cloth','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.95}},
-   {'name':'Hair','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.55}},
+   {'name':'Shirt','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.95}},
+   {'name':'Pants','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.9}},
+   {'name':'Shoes','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.6}},
+   {'name':'Hair','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0.0,'roughnessFactor':0.5}},
    {'name':'Eye','pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0.0,'roughnessFactor':0.15}}],
  'images':[{'bufferView':img_view,'mimeType':'image/png'}],'textures':[{'source':0}],
  'skins':[{'joints':[base+i for i in range(len(order))],'inverseBindMatrices':a_ibm,'skeleton':arm}],
