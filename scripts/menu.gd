@@ -19,9 +19,23 @@ class Backdrop extends Control:
 		t += d
 		queue_redraw()
 
+	var _city: Texture2D = null
+
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
+		if Gfx.realistic:
+			if _city == null and ResourceLoader.exists("res://assets/ui/menu_track.jpg"):
+				_city = load("res://assets/ui/menu_track.jpg")
+			if _city != null:                                   # blurred night race-track backdrop, darkened toward the edges so the UI stays readable
+				var ts := _city.get_size()
+				var k := maxf(w / ts.x, h / ts.y)
+				var dsz := ts * k
+				draw_texture_rect(_city, Rect2((Vector2(w, h) - dsz) * 0.5, dsz), false)
+				draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
+					PackedColorArray([Color(0.02, 0.025, 0.035, 0.2), Color(0.02, 0.025, 0.035, 0.2), Color(0.02, 0.025, 0.035, 0.72), Color(0.02, 0.025, 0.035, 0.72)]))
+				draw_rect(Rect2(0, 0, w * 0.22, h), Color(0.02, 0.025, 0.035, 0.28))
+				return
 		for i in 20:
 			var f := float(i) / 20.0
 			draw_rect(Rect2(0, h * f, w, h / 20.0 + 1), Color(0.035, 0.04, 0.052).lerp(Color(0.085, 0.09, 0.11), f))
@@ -42,6 +56,12 @@ class ModeIcon extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _car(p: Vector2, col: Color) -> void:
+		if Gfx.realistic:                                          # clean line art: a coupe outline with two wheel rings
+			var pts := PackedVector2Array([p + Vector2(-17, 5), p + Vector2(-17, 0), p + Vector2(-10, -2), p + Vector2(-5, -9), p + Vector2(6, -9), p + Vector2(12, -2), p + Vector2(17, 0), p + Vector2(17, 5), p + Vector2(-17, 5)])
+			draw_polyline(pts, col, 2.0, true)
+			draw_arc(p + Vector2(-9, 6), 3.4, 0, TAU, 20, col, 2.0, true)
+			draw_arc(p + Vector2(9, 6), 3.4, 0, TAU, 20, col, 2.0, true)
+			return
 		draw_rect(Rect2(p.x - 16, p.y - 4, 32, 10), col)
 		draw_rect(Rect2(p.x - 9, p.y - 11, 18, 8), col)
 		draw_circle(p + Vector2(-9, 7), 3.2, Color(0.04, 0.045, 0.06))

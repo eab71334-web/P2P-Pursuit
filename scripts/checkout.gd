@@ -20,20 +20,12 @@ class CoinStack extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		if gems:
-			var gc := Color(0.45, 0.9, 1.0)
-			for i in 3:
-				var c := Vector2(size.x * 0.5 + (i - 1) * 18, 40 - i * 4)
-				var pts := PackedVector2Array([c + Vector2(0, -22), c + Vector2(18, -6), c + Vector2(0, 22), c + Vector2(-18, -6)])
-				draw_colored_polygon(pts, gc.darkened(0.35))
-				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -17), c + Vector2(13, -5), c + Vector2(0, 16), c + Vector2(-13, -5)]), gc)
-			return
-		var g := Color(1.0, 0.8, 0.2)
 		for i in 3:
-			var c := Vector2(size.x * 0.5 + (i - 1) * 16, 44 - i * 6)
-			draw_circle(c, 22, g.darkened(0.45))
-			draw_circle(c, 19, g)
-			draw_arc(c, 12, 0, TAU, 24, g.darkened(0.3), 2.5)
+			var c := Vector2(size.x * 0.5 + (i - 1) * 20, 44 - i * 7)
+			if gems:
+				UI.draw_gem(self, c, 21.0)
+			else:
+				UI.draw_coin(self, c, 22.0)
 
 
 static func open(host: Control, p: Dictionary, on_close := Callable()) -> void:

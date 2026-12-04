@@ -32,6 +32,7 @@ var _drag := false
 var _t := 0.0
 var _flash := 0.0
 var _ring: MeshInstance3D
+var _actor: RealActor = null
 
 
 func _init() -> void:
@@ -122,12 +123,88 @@ func _ready() -> void:
 		spot.spot_angle = 38.0
 		spot.light_energy = 2.4
 		vp.add_child(spot)
+	if Gfx.realistic:
+		_studio(e, pod)
 	_frame_car()
+
+
+## realistic main menu: no neon ring - soft studio light pool + contact shadow on a see-through floor so the blurred track backdrop shows, the player's character stands next to the car
+func _studio(e: Environment, pod: MeshInstance3D) -> void:
+	vp.transparent_bg = true
+	e.background_mode = Environment.BG_CLEAR_COLOR
+	e.fog_enabled = false
+	pod.visible = false
+	_ring.visible = false
+	var side := -1.0 if L.is_ar() else 1.0
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 256
+	gt.height = 256
+	var g1 := Gradient.new()
+	g1.colors = PackedColorArray([Color(1, 1, 1, 0.34), Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.0)])
+	g1.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gt.gradient = g1
+	var pool := MeshInstance3D.new()
+	var pq := QuadMesh.new()
+	pq.size = Vector2(12, 12)
+	pq.orientation = PlaneMesh.FACE_Y
+	pool.mesh = pq
+	var pmt := StandardMaterial3D.new()
+	pmt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pmt.albedo_texture = gt
+	pmt.albedo_color = Color(1.0, 0.86, 0.7)
+	pool.material_override = pmt
+	var px := 2.3 * side if hero else 0.0
+	pool.position = Vector3(px, 0.01, 0)
+	vp.add_child(pool)
+	var g2 := Gradient.new()
+	g2.colors = PackedColorArray([Color(0, 0, 0, 0.7), Color(0, 0, 0, 0.35), Color(0, 0, 0, 0.0)])
+	g2.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	var gt2 := GradientTexture2D.new()
+	gt2.fill = GradientTexture2D.FILL_RADIAL
+	gt2.fill_from = Vector2(0.5, 0.5)
+	gt2.fill_to = Vector2(1.0, 0.5)
+	gt2.width = 256
+	gt2.height = 256
+	gt2.gradient = g2
+	var shadow := MeshInstance3D.new()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(7.2, 4.0)
+	sq.orientation = PlaneMesh.FACE_Y
+	shadow.mesh = sq
+	var smt := StandardMaterial3D.new()
+	smt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smt.albedo_texture = gt2
+	shadow.material_override = smt
+	shadow.position = Vector3(px, 0.015, 0)
+	if hero:
+		pivot.position.x = px
+	vp.msaa_3d = Viewport.MSAA_4X if Gfx.scale >= 0.7 else vp.msaa_3d
+	stretch_shrink = 1
+	vp.add_child(shadow)
+	if hero and RealActor.available():
+		var ra := RealActor.new()
+		vp.add_child(ra)
+		if ra.setup():
+			ra.position = Vector3(3.9 * side, 0.0, 2.0)
+			ra.rotation.y = side * 0.45
+			ra.scale = Vector3.ONE * 1.05
+			ra.play("idle")
+			_actor = ra
+		else:
+			ra.queue_free()
 
 
 func _frame_car() -> void:
 	if hero:
 		cam.position = Vector3(0, 3.5, 13.6)
+		if Gfx.realistic:
+			cam.position = Vector3(0, 2.4, 9.8)
 		cam.look_at(Vector3(0, 0.9, 0))
 		return
 	_apply_view()
@@ -279,6 +356,8 @@ func _process(d: float) -> void:
 		pivot.position.y = sin(_t * 1.6) * 0.025
 		cam.position.x = sin(_t * 0.35) * 0.8
 		cam.look_at(Vector3(0, 0.9, 0))
+		if _actor != null and is_instance_valid(_actor):
+			pass
 	if avatar and avatar.emote == "spin":
 		pass
 	if _flash > 0.0:

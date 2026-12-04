@@ -26,6 +26,17 @@ static func tx(en: String, ar: String) -> String:
 
 static func sb(col: Color, radius := 8, border := Color.TRANSPARENT, bw := 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
+	if Gfx.realistic and radius >= 6 and col.a > 0.4:        # glass: translucent white (brighter source colour = a little more white), coloured buttons stay coloured but see-through
+		if col.s > 0.45 and col.v > 0.4:
+			col = Color(col.r, col.g, col.b, minf(col.a, 0.8))
+			if bw == 0:
+				border = Color(1, 1, 1, 0.32)
+				bw = 1
+		elif col.s < 0.5:
+			col = Color(1, 1, 1, clampf(0.05 + col.v * 0.6, 0.06, 0.3))
+			if bw == 0:
+				border = Color(1, 1, 1, 0.16)
+				bw = 1
 	s.bg_color = col
 	s.set_corner_radius_all(radius)
 	s.content_margin_left = 14
@@ -116,6 +127,41 @@ static func panel(parent: Node, col := PANEL, radius := 10) -> PanelContainer:
 	return p
 
 
+## premium coin: bevelled gold rim, dished face, light from the top-left, soft shadow
+static func draw_coin(ci: CanvasItem, c: Vector2, r: float) -> void:
+	ci.draw_circle(c + Vector2(r * 0.08, r * 0.14), r * 1.02, Color(0, 0, 0, 0.28))
+	ci.draw_circle(c, r, Color(0.62, 0.40, 0.05))
+	ci.draw_circle(c + Vector2(-r * 0.03, -r * 0.04), r * 0.95, Color(0.98, 0.78, 0.22))
+	ci.draw_circle(c, r * 0.78, Color(0.78, 0.55, 0.08))
+	ci.draw_circle(c + Vector2(r * 0.03, r * 0.04), r * 0.72, Color(1.0, 0.86, 0.36))
+	ci.draw_circle(c + Vector2(-r * 0.05, -r * 0.07), r * 0.62, Color(0.99, 0.80, 0.24))
+	ci.draw_arc(c, r * 0.9, PI * 1.05, PI * 1.7, 16, Color(1, 1, 0.85, 0.85), maxf(1.0, r * 0.07), true)
+	var st := PackedVector2Array()
+	for i in 10:
+		var a := -PI * 0.5 + i * TAU / 10.0
+		st.append(c + Vector2(cos(a), sin(a)) * r * (0.34 if i % 2 == 0 else 0.15))
+	ci.draw_colored_polygon(st, Color(0.74, 0.5, 0.05, 0.9))
+
+
+## premium gem: faceted brilliant cut
+static func draw_gem(ci: CanvasItem, c: Vector2, r: float) -> void:
+	var tl := c + Vector2(-0.5, -0.85) * r
+	var tr := c + Vector2(0.5, -0.85) * r
+	var rt := c + Vector2(1.0, -0.25) * r
+	var lf := c + Vector2(-1.0, -0.25) * r
+	var bt := c + Vector2(0.0, 1.0) * r
+	var ml := c + Vector2(-0.5, -0.25) * r
+	var mr := c + Vector2(0.5, -0.25) * r
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0.1, 0.18) * r + Vector2(-1.0, -0.25) * r, c + Vector2(0.1, 0.18) * r + Vector2(1.0, -0.25) * r, c + Vector2(0.1, 0.18) * r + Vector2(0, 1.0) * r]), Color(0, 0, 0, 0.22))
+	ci.draw_colored_polygon(PackedVector2Array([tl, tr, mr, ml]), Color(0.78, 0.97, 1.0))
+	ci.draw_colored_polygon(PackedVector2Array([lf, tl, ml]), Color(0.45, 0.85, 0.98))
+	ci.draw_colored_polygon(PackedVector2Array([rt, tr, mr]), Color(0.30, 0.68, 0.92))
+	ci.draw_colored_polygon(PackedVector2Array([lf, ml, bt]), Color(0.30, 0.72, 0.95))
+	ci.draw_colored_polygon(PackedVector2Array([ml, mr, bt]), Color(0.20, 0.55, 0.88))
+	ci.draw_colored_polygon(PackedVector2Array([mr, rt, bt]), Color(0.12, 0.40, 0.75))
+	ci.draw_polyline(PackedVector2Array([tl, tr, rt, bt, lf, tl]), Color(1, 1, 1, 0.55), 1.2, true)
+
+
 ## coin / gem icon that is drawn (the font has no emoji)
 class Coin extends Control:
 	var gem := false
@@ -128,12 +174,9 @@ class Coin extends Control:
 	func _draw() -> void:
 		var c := size * 0.5
 		if gem:
-			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(10, -2), c + Vector2(0, 11), c + Vector2(-10, -2)]), Color(0.3, 0.9, 1.0))
-			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(4, -2), c + Vector2(0, 11), c + Vector2(-4, -2)]), Color(0.7, 1.0, 1.0))
+			UI.draw_gem(self, c, 10.5)
 		else:
-			draw_circle(c, 10.0, Color(0.95, 0.7, 0.1))
-			draw_circle(c, 7.0, Color(1.0, 0.85, 0.3))
-			draw_rect(Rect2(c.x - 1.5, c.y - 5, 3, 10), Color(0.8, 0.55, 0.05))
+			UI.draw_coin(self, c, 10.5)
 
 
 static func price_row(parent: Node, amount: int, gem: bool, fs := 18, col := Color.WHITE) -> HBoxContainer:
